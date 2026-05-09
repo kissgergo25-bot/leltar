@@ -1,0 +1,58 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+app = FastAPI()
+
+# CORS – ha később külön frontend lenne, most így is jó
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Egyszerű in-memory leltár (Render újraindításnál nullázódik – demóhoz tökéletes)
+inventory = [
+    {"id": 1, "name": "Csavar", "qty": 120},
+    {"id": 2, "name": "Fa lap", "qty": 34},
+    {"id": 3, "name": "Festék", "qty": 10},
+]
+
+
+class ItemUpdate(BaseModel):
+    amount: int = 1
+
+
+@app.get("/api/items")
+def get_items():
+    return inventory
+
+
+@app.post("/api/items/{item_id}/add")
+def add_item(item_id: int, body: ItemUpdate):
+    for item in inventory:
+        if item["id"] == item_id:
+            item["qty"] += body.amount
+            break
+    return {"status": "ok"}
+
+
+@app.post("/api/items/{item_id}/remove")
+def remove_item(item_id: int, body: ItemUpdate):
+    for item in inventory:
+        if item["id"] == item_id:
+            item["qty"] = max(0, item["qty"] - body.amount)
+            break
+    return {"status": "ok"}
+
+
+# Statikus fájlok (frontend)
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+def read_root():
+    return FileResponse("static/index.html")
